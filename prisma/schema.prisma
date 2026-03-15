@@ -1,0 +1,422 @@
+// This is your Prisma schema file.
+// Learn more: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─── Enums ─────────────────────────────────────────────────────────────────
+
+enum Role {
+  SUPER_ADMIN
+  ADMIN
+  EDITOR
+  AUTHOR
+  READER
+}
+
+enum PostStatus {
+  DRAFT
+  SCHEDULED
+  PUBLISHED
+  ARCHIVED
+}
+
+enum Language {
+  EN
+  BN
+  BOTH
+}
+
+enum CommentStatus {
+  PENDING
+  APPROVED
+  SPAM
+  DELETED
+}
+
+enum MediaType {
+  IMAGE
+  VIDEO
+  DOCUMENT
+  AUDIO
+}
+
+enum PollStatus {
+  ACTIVE
+  CLOSED
+}
+
+// ─── Models ────────────────────────────────────────────────────────────────
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String    @unique
+  emailVerified DateTime?
+  image         String?
+  bio           String?   @db.Text
+  website       String?
+  twitter       String?
+  github        String?
+  role          Role      @default(READER)
+  locale        String    @default("en")
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  // Relations
+  accounts      Account[]
+  sessions      Session[]
+  posts         Post[]
+  comments      Comment[]
+  likes         Like[]
+  bookmarks     Bookmark[]
+  notifications Notification[]
+
+  @@index([email])
+  @@index([role])
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+model Category {
+  id          String  @id @default(cuid())
+  name        String  @unique
+  nameBn      String? // Bengali name
+  slug        String  @unique
+  description String? @db.Text
+  color       String? // hex color for UI
+  icon        String? // icon name
+  parentId    String?
+  order       Int     @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  parent   Category?  @relation("CategoryHierarchy", fields: [parentId], references: [id])
+  children Category[] @relation("CategoryHierarchy")
+  posts    Post[]
+
+  @@index([slug])
+  @@index([parentId])
+}
+
+model Tag {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  nameBn    String?
+  slug      String   @unique
+  createdAt DateTime @default(now())
+
+  posts PostTag[]
+
+  @@index([slug])
+}
+
+model Post {
+  id              String     @id @default(cuid())
+  title           String
+  titleBn         String?    // Bengali title
+  slug            String     @unique
+  excerpt         String?    @db.Text
+  excerptBn       String?    @db.Text
+  content         String     @db.Text  // TipTap JSON string
+  contentBn       String?    @db.Text  // Bengali content
+  coverImage      String?
+  coverImageAlt   String?
+  language        Language   @default(EN)
+  status          PostStatus @default(DRAFT)
+  featured        Boolean    @default(false)
+  readingTime     Int?       // minutes
+  viewCount       Int        @default(0)
+  likeCount       Int        @default(0)
+  commentCount    Int        @default(0)
+  shareCount      Int        @default(0)
+  seoTitle        String?
+  seoDescription  String?
+  seoKeywords     String?
+  ogImage         String?
+  publishedAt     DateTime?
+  scheduledAt     DateTime?
+  authorId        String
+  categoryId      String?
+  seriesId        String?
+  seriesOrder     Int?
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+
+  // Relations
+  author     User       @relation(fields: [authorId], references: [id])
+  category   Category?  @relation(fields: [categoryId], references: [id])
+  series     Series?    @relation(fields: [seriesId], references: [id])
+  tags       PostTag[]
+  comments   Comment[]
+  likes      Like[]
+  bookmarks  Bookmark[]
+  media      PostMedia[]
+  polls      Poll[]
+  revisions  PostRevision[]
+  analytics  PostAnalytics[]
+
+  @@index([slug])
+  @@index([status, publishedAt])
+  @@index([authorId])
+  @@index([categoryId])
+  @@index([featured])
+}
+
+model PostRevision {
+  id        String   @id @default(cuid())
+  postId    String
+  content   String   @db.Text
+  title     String
+  createdAt DateTime @default(now())
+  createdBy String
+
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@index([postId])
+}
+
+model Series {
+  id          String  @id @default(cuid())
+  title       String
+  titleBn     String?
+  slug        String  @unique
+  description String? @db.Text
+  coverImage  String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  posts Post[]
+
+  @@index([slug])
+}
+
+model PostTag {
+  postId String
+  tagId  String
+
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+  tag  Tag  @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([postId, tagId])
+}
+
+model Comment {
+  id        String        @id @default(cuid())
+  content   String        @db.Text
+  status    CommentStatus @default(PENDING)
+  postId    String
+  authorId  String?
+  parentId  String?
+  guestName  String?
+  guestEmail String?
+  ipAddress String?
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+
+  post     Post       @relation(fields: [postId], references: [id], onDelete: Cascade)
+  author   User?      @relation(fields: [authorId], references: [id])
+  parent   Comment?   @relation("CommentReplies", fields: [parentId], references: [id])
+  replies  Comment[]  @relation("CommentReplies")
+  likes    CommentLike[]
+
+  @@index([postId])
+  @@index([authorId])
+  @@index([status])
+}
+
+model CommentLike {
+  id        String   @id @default(cuid())
+  commentId String
+  userId    String
+  createdAt DateTime @default(now())
+
+  comment Comment @relation(fields: [commentId], references: [id], onDelete: Cascade)
+
+  @@unique([commentId, userId])
+}
+
+model Like {
+  id        String   @id @default(cuid())
+  postId    String
+  userId    String?
+  ipAddress String?
+  createdAt DateTime @default(now())
+
+  post Post  @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user User? @relation(fields: [userId], references: [id])
+
+  @@unique([postId, userId])
+  @@index([postId])
+}
+
+model Bookmark {
+  id        String   @id @default(cuid())
+  postId    String
+  userId    String
+  createdAt DateTime @default(now())
+
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([postId, userId])
+}
+
+model Media {
+  id          String    @id @default(cuid())
+  filename    String
+  url         String
+  publicId    String    // Cloudinary public_id
+  type        MediaType
+  mimeType    String
+  size        Int       // bytes
+  width       Int?
+  height      Int?
+  alt         String?
+  caption     String?
+  uploadedBy  String
+  createdAt   DateTime  @default(now())
+
+  posts PostMedia[]
+
+  @@index([uploadedBy])
+  @@index([type])
+}
+
+model PostMedia {
+  postId  String
+  mediaId String
+  order   Int @default(0)
+
+  post  Post  @relation(fields: [postId], references: [id], onDelete: Cascade)
+  media Media @relation(fields: [mediaId], references: [id])
+
+  @@id([postId, mediaId])
+}
+
+model Poll {
+  id        String     @id @default(cuid())
+  question  String
+  postId    String?
+  status    PollStatus @default(ACTIVE)
+  endsAt    DateTime?
+  createdAt DateTime   @default(now())
+
+  post    Post?        @relation(fields: [postId], references: [id])
+  options PollOption[]
+
+  @@index([postId])
+}
+
+model PollOption {
+  id      String @id @default(cuid())
+  text    String
+  pollId  String
+  order   Int    @default(0)
+
+  poll  Poll       @relation(fields: [pollId], references: [id], onDelete: Cascade)
+  votes PollVote[]
+}
+
+model PollVote {
+  id        String   @id @default(cuid())
+  optionId  String
+  userId    String?
+  ipAddress String?
+  createdAt DateTime @default(now())
+
+  option PollOption @relation(fields: [optionId], references: [id], onDelete: Cascade)
+
+  @@unique([optionId, userId])
+}
+
+model Newsletter {
+  id          String   @id @default(cuid())
+  email       String   @unique
+  name        String?
+  confirmed   Boolean  @default(false)
+  token       String?  @unique
+  subscribedAt DateTime @default(now())
+  locale      String   @default("en")
+}
+
+model PostAnalytics {
+  id        String   @id @default(cuid())
+  postId    String
+  date      DateTime @default(now()) @db.Date
+  views     Int      @default(0)
+  unique    Int      @default(0)
+  country   String?
+  device    String?
+
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@index([postId])
+  @@index([date])
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  type      String   // comment_reply, like, mention, etc.
+  title     String
+  body      String
+  link      String?
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, read])
+}
+
+model SiteSettings {
+  id          String  @id @default(cuid())
+  key         String  @unique
+  value       String  @db.Text
+  description String?
+  updatedAt   DateTime @updatedAt
+}

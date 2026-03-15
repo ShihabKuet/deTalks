@@ -1,0 +1,145 @@
+/* styles/code-highlight.css
+ * Code block syntax highlighting for TipTap / lowlight
+ * Based on Dracula theme
+ */
+
+.hljs {
+  background: #0d1117;
+  color: #e6edf3;
+}
+
+/* Comments */
+.hljs-comment,
+.hljs-quote {
+  color: #8b949e;
+  font-style: italic;
+}
+
+/* Strings */
+.hljs-string,
+.hljs-template-string,
+.hljs-doctag {
+  color: #a5d6ff;
+}
+
+/* Keywords */
+.hljs-keyword,
+.hljs-selector-tag,
+.hljs-built_in,
+.hljs-name,
+.hljs-tag {
+  color: #ff7b72;
+}
+
+/* Functions / Methods */
+.hljs-title,
+.hljs-function,
+.hljs-title.function_ {
+  color: #d2a8ff;
+}
+
+/* Types / Classes */
+.hljs-type,
+.hljs-class .hljs-title,
+.hljs-title.class_ {
+  color: #ffa657;
+}
+
+/* Numbers / Literals */
+.hljs-number,
+.hljs-literal,
+.hljs-symbol,
+.hljs-bullet {
+  color: #79c0ff;
+}
+
+/* Variables / Params */
+.hljs-variable,
+.hljs-params,
+.hljs-attr {
+  color: #e6edf3;
+}
+
+/* Attributes / Properties */
+.hljs-attribute,
+.hljs-property {
+  color: #79c0ff;
+}
+
+/* Operators */
+.hljs-operator,
+.hljs-punctuation {
+  color: #e6edf3;
+}
+
+/* Meta / Preprocessor */
+.hljs-meta {
+  color: #7ee787;
+}
+
+/* Deletion */
+.hljs-deletion {
+  color: #ff7b72;
+  background: #3d1818;
+}
+
+/* Addition */
+.hljs-addition {
+  color: #7ee787;
+  background: #0d2a0d;
+}
+
+/* Link */
+.hljs-link {
+  color: #a5d6ff;
+  text-decoration: underline;
+}
+
+/* Emphasis */
+.hljs-emphasis {
+  font-style: italic;
+}
+
+.hljs-strong {
+  font-weight: 600;
+}
+
+/* ── TipTap code block wrapper ──────────────────────────────────────────── */
+
+.ProseMirror pre,
+.prose pre {
+  background: #0d1117 !important;
+  border: 1px solid #30363d;
+  border-radius: 12px;
+  padding: 1rem 1.25rem;
+  overflow-x: auto;
+  position: relative;
+}
+
+.ProseMirror pre code,
+.prose pre code {
+  background: none !important;
+  color: #e6edf3;
+  font-size: 0.875rem;
+  font-family: "JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, Monaco, monospace;
+  line-height: 1.7;
+  padding: 0;
+  border-radius: 0;
+}
+
+/* Inline code */
+.ProseMirror code:not(pre code),
+.prose code:not(pre code) {
+  background: rgba(14, 165, 233, 0.1);
+  color: #38bdf8;
+  padding: 0.15em 0.4em;
+  border-radius: 4px;
+  font-size: 0.875em;
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+}
+
+.dark .ProseMirror code:not(pre code),
+.dark .prose code:not(pre code) {
+  background: rgba(14, 165, 233, 0.15);
+  color: #7dd3fc;
+}

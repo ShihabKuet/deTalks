@@ -1,0 +1,108 @@
+# docker-compose.prod.yml
+# Full production-like stack: App + Postgres + Redis + Meilisearch + Nginx
+version: "3.9"
+
+services:
+  # ── App ────────────────────────────────────────────────────────────────────
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_APP_URL:              "${NEXT_PUBLIC_APP_URL}"
+        NEXT_PUBLIC_APP_NAME:             "${NEXT_PUBLIC_APP_NAME}"
+        NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME: "${NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME}"
+    container_name: blogsite_app
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      DATABASE_URL:                       "${DATABASE_URL}"
+      REDIS_URL:                          "${REDIS_URL}"
+      NEXTAUTH_URL:                       "${NEXTAUTH_URL}"
+      NEXTAUTH_SECRET:                    "${NEXTAUTH_SECRET}"
+      GOOGLE_CLIENT_ID:                   "${GOOGLE_CLIENT_ID}"
+      GOOGLE_CLIENT_SECRET:               "${GOOGLE_CLIENT_SECRET}"
+      GITHUB_CLIENT_ID:                   "${GITHUB_CLIENT_ID}"
+      GITHUB_CLIENT_SECRET:               "${GITHUB_CLIENT_SECRET}"
+      NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME:  "${NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME}"
+      CLOUDINARY_API_KEY:                 "${CLOUDINARY_API_KEY}"
+      CLOUDINARY_API_SECRET:              "${CLOUDINARY_API_SECRET}"
+      RESEND_API_KEY:                     "${RESEND_API_KEY}"
+      EMAIL_FROM:                         "${EMAIL_FROM}"
+      MEILISEARCH_HOST:                   "http://meilisearch:7700"
+      MEILISEARCH_API_KEY:                "${MEILISEARCH_API_KEY}"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:3000/api/health || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  # ── Postgres ───────────────────────────────────────────────────────────────
+  postgres:
+    image: postgres:16-alpine
+    container_name: blogsite_postgres
+    restart: unless-stopped
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_USER:     "${POSTGRES_USER:-bloguser}"
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:-blogpass}"
+      POSTGRES_DB:       "${POSTGRES_DB:-blogsite}"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-bloguser} -d ${POSTGRES_DB:-blogsite}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ── Redis ──────────────────────────────────────────────────────────────────
+  redis:
+    image: redis:7-alpine
+    container_name: blogsite_redis
+    restart: unless-stopped
+    command: >
+      redis-server
+      --appendonly yes
+      --requirepass "${REDIS_PASSWORD:-redispass}"
+      --maxmemory 256mb
+      --maxmemory-policy allkeys-lru
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD:-redispass}", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ── Meilisearch ────────────────────────────────────────────────────────────
+  meilisearch:
+    image: getmeili/meilisearch:v1.8
+    container_name: blogsite_search
+    restart: unless-stopped
+    ports:
+      - "7700:7700"
+    environment:
+      MEILI_MASTER_KEY: "${MEILISEARCH_API_KEY:-masterKey}"
+      MEILI_ENV:        "production"
+    volumes:
+      - meilisearch_data:/meili_data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:7700/health || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+volumes:
+  postgres_data:
+  redis_data:
+  meilisearch_data:
